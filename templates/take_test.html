@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+
+{% block title %}Take Test{% endblock %}
+
+{% block sidebar %}
+<li>
+    <a href="{{ url_for('student_dashboard') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
+        <i class="fas fa-home w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
+        <span class="ml-3">Dashboard</span>
+    </a>
+</li>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto">
+    <div class="bg-white rounded-xl shadow-lg p-8">
+        <!-- Test Header -->
+        <div class="border-b border-gray-200 pb-6 mb-6">
+            <h1 class="text-3xl font-bold text-gray-800 mb-4">
+                <i class="fas fa-file-alt mr-3 text-blue-600"></i>
+                {{ test.title }}
+            </h1>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+                <div class="bg-blue-50 rounded-lg p-4">
+                    <i class="fas fa-clock text-2xl text-blue-600 mb-2"></i>
+                    <p class="text-sm text-gray-600">Duration</p>
+                    <p class="text-xl font-bold text-gray-800">{{ test.duration_minutes }} mins</p>
+                </div>
+                <div class="bg-green-50 rounded-lg p-4">
+                    <i class="fas fa-award text-2xl text-green-600 mb-2"></i>
+                    <p class="text-sm text-gray-600">Total Marks</p>
+                    <p class="text-xl font-bold text-gray-800">{{ test.total_marks }}</p>
+                </div>
+                <div class="bg-purple-50 rounded-lg p-4">
+                    <i class="fas fa-calendar text-2xl text-purple-600 mb-2"></i>
+                    <p class="text-sm text-gray-600">Test Date</p>
+                    <p class="text-xl font-bold text-gray-800">{{ test.test_date[:10] if test.test_date else 'Now' }}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Instructions -->
+        <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6">
+            <h3 class="text-lg font-semibold text-yellow-800 mb-2">
+                <i class="fas fa-exclamation-triangle mr-2"></i>Test Instructions
+            </h3>
+            <ul class="list-disc list-inside text-yellow-700 space-y-1 text-sm">
+                <li>Read each question carefully before answering</li>
+                <li>You have {{ test.duration_minutes }} minutes to complete the test</li>
+                <li>Once submitted, you cannot change your answers</li>
+                <li>Ensure stable internet connection throughout the test</li>
+            </ul>
+        </div>
+
+        <!-- Start Test Button -->
+        <form id="start-test-form" action="{{ url_for('take_test', submission_id=submission_id) }}" method="POST">
+            <div class="text-center">
+                <button type="button" onclick="startTest({{ submission_id }}, {{ user.id }})"
+                    class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-8 rounded-lg transition duration-200 transform hover:scale-105 text-lg">
+                    <i class="fas fa-play mr-2"></i>Start Test
+                </button>
+            </div>
+        </form>
+
+        <!-- Timer Display (Hidden initially) -->
+        <div id="timer-section" class="hidden fixed top-20 right-4 bg-red-600 text-white px-6 py-3 rounded-lg shadow-lg z-50">
+            <i class="fas fa-clock mr-2"></i>
+            Time Remaining: <span id="timer" class="font-bold">{{ test.duration_minutes }}:00</span>
+        </div>
+
+        <!-- Test Questions (Will be loaded dynamically) -->
+        <div id="test-content" class="hidden mt-8">
+            <form id="test-form" class="space-y-6">
+                <!-- Questions will be loaded here -->
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+let testTimer;
+let timeRemaining;
+
+function startTest(submissionId, studentId) {
+    // Call API to start test
+    fetch(`http://localhost:8000/api/student/test/start?submission_id=${submissionId}&student_id=${studentId}`, {
+        method: 'POST'
+    })
+    .then(response => response.json())
+    .then(data => {
+        // Hide start button, show timer and questions
+        document.getElementById('start-test-form').classList.add('hidden');
+        document.getElementById('timer-section').classList.remove('hidden');
+        document.getElementById('test-content').classList.remove('hidden');
+        
+        // Start timer
+        timeRemaining = {{ test.duration_minutes }} * 60;
+        startTimer();
+        
+        // Load test questions (you'll need to implement this based on your test structure)
+        loadTestQuestions(data.test_id);
+    })
+    .catch(error => {
+        alert('Error starting test: ' + error);
+    });
+}
+
+function startTimer() {
+    testTimer = setInterval(() => {
+        timeRemaining--;
+        
+        const minutes = Math.floor(timeRemaining / 60);
+        const seconds = timeRemaining % 60;
+        document.getElementById('timer').textContent = 
+            `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        
+        if (timeRemaining <= 0) {
+            clearInterval(testTimer);
+            submitTest();
+        }
+    }, 1000);
+}
+
+function loadTestQuestions(testId) {
+    // This would load actual questions from your API
+    // For now, showing placeholder
+    document.getElementById('test-content').innerHTML = `
+        <div class="space-y-8">
+            <div class="bg-gray-50 p-6 rounded-lg">
+                <p class="font-semibold text-gray-800 mb-4">1. Sample MCQ Question?</p>
+                <div class="space-y-2">
+                    <label class="flex items-center">
+                        <input type="radio" name="q1" value="A" class="mr-3">
+                        <span>Option A</span>
+                    </label>
+                    <label class="flex items-center">
+                        <input type="radio" name="q1" value="B" class="mr-3">
+                        <span>Option B</span>
+                    </label>
+                    <label class="flex items-center">
+                        <input type="radio" name="q1" value="C" class="mr-3">
+                        <span>Option C</span>
+                    </label>
+                    <label class="flex items-center">
+                        <input type="radio" name="q1" value="D" class="mr-3">
+                        <span>Option D</span>
+                    </label>
+                </div>
+            </div>
+            
+            <button type="button" onclick="submitTest()"
+                class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 rounded-lg transition">
+                <i class="fas fa-paper-plane mr-2"></i>Submit Test
+            </button>
+        </div>
+    `;
+}
+
+function submitTest() {
+    if (!confirm('Are you sure you want to submit the test?')) return;
+    
+    clearInterval(testTimer);
+    
+    // Collect answers
+    const answers = {};
+    // ... collect form data
+    
+    // Submit to API
+    fetch('http://localhost:8000/api/student/test/submit', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            attempt_id: 1, // Get from test start response
+            answers: answers
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        alert(`Test submitted! Score: ${data.score}/${data.total_marks}`);
+        window.location.href = "{{ url_for('student_dashboard') }}";
+    });
+}
+</script>
+{% endblock %}

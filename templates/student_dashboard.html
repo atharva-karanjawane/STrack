@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+
+{% block title %}Student Dashboard{% endblock %}
+
+{% block sidebar %}
+<li>
+    <a href="{{ url_for('student_dashboard') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
+        <i class="fas fa-home w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
+        <span class="ml-3">Dashboard</span>
+    </a>
+</li>
+<li>
+    <a href="{{ url_for('select_skills') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
+        <i class="fas fa-tasks w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
+        <span class="ml-3">Select Skills</span>
+    </a>
+</li>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto">
+    <!-- Header -->
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-800 mb-2">Welcome, {{ user.name }}! 👋</h1>
+        <p class="text-gray-600">
+            <i class="fas fa-code-branch mr-2"></i>{{ user.branch|upper if user.branch else 'N/A' }} | 
+            <i class="fas fa-calendar ml-3 mr-2"></i>Semester {{ user.current_semester }}
+        </p>
+    </div>
+
+    <!-- Stats Cards [web:16] -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div class="bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl shadow-lg p-6 text-white">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-blue-100 text-sm uppercase">Assigned Skills</p>
+                    <p class="text-4xl font-bold mt-2">{{ assignments|length }}</p>
+                </div>
+                <i class="fas fa-clipboard-list text-5xl opacity-30"></i>
+            </div>
+        </div>
+
+        <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-xl shadow-lg p-6 text-white">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-green-100 text-sm uppercase">Submitted</p>
+                    <p class="text-4xl font-bold mt-2">{{ submissions|length }}</p>
+                </div>
+                <i class="fas fa-check-circle text-5xl opacity-30"></i>
+            </div>
+        </div>
+
+        <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl shadow-lg p-6 text-white">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-purple-100 text-sm uppercase">Tests Pending</p>
+                    <p class="text-4xl font-bold mt-2">
+                        {{ submissions|selectattr('status', 'equalto', 'approved')|list|length }}
+                    </p>
+                </div>
+                <i class="fas fa-file-alt text-5xl opacity-30"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Assigned Skills -->
+    <div class="bg-white rounded-xl shadow-md p-6 mb-8">
+        <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center">
+            <i class="fas fa-list-check mr-3 text-blue-600"></i>
+            My Assigned Skills
+        </h2>
+
+        {% if assignments %}
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Skill ID</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Assigned Date</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Deadline</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200">
+                    {% for assignment in assignments %}
+                    <tr class="hover:bg-gray-50 transition">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ assignment.skill_id }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                            {{ assignment.assigned_date.strftime('%Y-%m-%d') }}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                            {{ assignment.assigned_date.strftime('%Y-%m-%d') }}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            {% if assignment.is_submitted %}
+                            <span class="px-3 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
+                                <i class="fas fa-check-circle mr-1"></i>Submitted
+                            </span>
+                            {% else %}
+                            <span class="px-3 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800">
+                                <i class="fas fa-clock mr-1"></i>Pending
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">
+                            {% if not assignment.is_submitted %}
+                            <a href="{{ url_for('submit_skill', assignment_id=assignment.id) }}" 
+                                class="text-blue-600 hover:text-blue-800 font-medium">
+                                <i class="fas fa-upload mr-1"></i>Submit
+                            </a>
+                            {% else %}
+                            <span class="text-gray-400">Submitted</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-12">
+            <i class="fas fa-inbox text-6xl text-gray-300 mb-4"></i>
+            <p class="text-gray-500 text-lg">No skills assigned yet</p>
+            <a href="{{ url_for('select_skills') }}" 
+                class="mt-4 inline-block bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg transition">
+                <i class="fas fa-plus mr-2"></i>Select Skills
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Submissions Status -->
+    <div class="bg-white rounded-xl shadow-md p-6">
+        <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center">
+            <i class="fas fa-paper-plane mr-3 text-green-600"></i>
+            Submission Status
+        </h2>
+
+        {% if submissions %}
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {% for submission in submissions %}
+            <div class="border border-gray-200 rounded-lg p-4 hover:shadow-md transition">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="font-semibold text-gray-800">Submission #{{ submission.id }}</span>
+                    <span class="px-2 py-1 text-xs font-semibold rounded 
+                        {% if submission.status == 'approved' %}bg-green-100 text-green-800
+                        {% elif submission.status == 'pending' %}bg-yellow-100 text-yellow-800
+                        {% elif submission.status == 'completed' %}bg-blue-100 text-blue-800
+                        {% else %}bg-red-100 text-red-800{% endif %}">
+                        {{ submission.status|upper }}
+                    </span>
+                </div>
+                <p class="text-sm text-gray-600 mb-2">
+                    <i class="fas fa-calendar mr-2"></i>{{ submission.submission_date.strftime('%Y-%m-%d') if submission.submission_date else 'N/A' }}
+                </p>
+                
+                {% if submission.test_assigned_date %}
+                <p class="text-sm text-blue-600 mb-3">
+                    <i class="fas fa-calendar-check mr-2"></i>Test Date: {{ submission.test_assigned_date.strftime('%Y-%m-%d') }}
+                </p>
+                {% endif %}
+
+                {% if submission.faculty_remarks %}
+                <p class="text-sm text-gray-700 italic mb-3">
+                    <i class="fas fa-comment mr-2"></i>"{{ submission.faculty_remarks }}"
+                </p>
+                {% endif %}
+
+                {% if submission.status == 'approved' %}
+                <a href="{{ url_for('take_test', submission_id=submission.id) }}" 
+                    class="block w-full text-center bg-blue-600 hover:bg-blue-700 text-white py-2 rounded transition">
+                    <i class="fas fa-file-alt mr-2"></i>Take Test
+                </a>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-12">
+            <i class="fas fa-clipboard text-6xl text-gray-300 mb-4"></i>
+            <p class="text-gray-500 text-lg">No submissions yet</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

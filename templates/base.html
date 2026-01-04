@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Skill Management System{% endblock %}</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="bg-gray-100">
+    <div class="flex min-h-screen">
+        <!-- Sidebar -->
+        <aside class="w-64 bg-white shadow-lg">
+            <div class="p-6 bg-gradient-to-r from-blue-600 to-blue-700">
+                <h1 class="text-2xl font-bold text-white">
+                    <i class="fas fa-graduation-cap mr-2"></i>
+                    Skill Track
+                </h1>
+                {% set user = current_user() %}
+                {% if user.is_authenticated %}
+                <p class="text-blue-100 text-sm mt-2">
+                    Welcome, {{ user.name }}
+                </p>
+                {% endif %}
+            </div>
+            
+            <nav class="mt-6 px-4">
+                <ul class="space-y-2">
+                    {% block sidebar %}{% endblock %}
+                    
+                    <li class="mt-8 pt-4 border-t border-gray-200">
+                        <a href="/logout" class="flex items-center p-3 text-red-600 hover:bg-red-50 rounded-lg group">
+                            <i class="fas fa-sign-out-alt w-5 h-5"></i>
+                            <span class="ml-3">Logout</span>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        </aside>
+        
+        <!-- Main Content -->
+        <main class="flex-1 p-8">
+            <!-- Flash Messages -->
+            {% for category, message in get_flashed_messages(with_categories=True) %}
+                <div class="mb-6 p-4 rounded-lg border-l-4 
+                    {% if category == 'success' %}
+                        bg-green-50 border-green-500 text-green-800
+                    {% elif category == 'error' %}
+                        bg-red-50 border-red-500 text-red-800
+                    {% elif category == 'warning' %}
+                        bg-yellow-50 border-yellow-500 text-yellow-800
+                    {% else %}
+                        bg-blue-50 border-blue-500 text-blue-800
+                    {% endif %}
+                ">
+                    <div class="flex items-center">
+                        <i class="fas 
+                            {% if category == 'success' %}fa-check-circle
+                            {% elif category == 'error' %}fa-exclamation-circle
+                            {% elif category == 'warning' %}fa-exclamation-triangle
+                            {% else %}fa-info-circle
+                            {% endif %} mr-3
+                        "></i>
+                        <span class="font-medium">{{ message }}</span>
+                    </div>
+                </div>
+            {% endfor %}
+            
+            <!-- Page Content -->
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+    
+    {% block scripts %}{% endblock %}
+</body>
+</html>
