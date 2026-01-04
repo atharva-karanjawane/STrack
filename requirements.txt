@@ -7,3 +7,4 @@ python-dotenv
 itsdangerous
 starlette
 jinja2
+python-multipart
