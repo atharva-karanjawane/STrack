@@ -22,69 +22,97 @@
     </a>
 </li>
 {% endblock %}
-
 {% block content %}
 <div class="max-w-4xl mx-auto">
-    <h1 class="text-3xl font-bold text-gray-800 mb-8">
-        <i class="fas fa-cogs mr-3 text-purple-600"></i>Skills Management
-    </h1>
+    <div class="bg-white rounded-lg shadow-lg p-8">
+        <h1 class="text-3xl font-bold text-gray-900 mb-8">📚 Manage Skills</h1>
 
-    <div class="bg-white rounded-xl shadow-lg p-8">
-        <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center">
-            <i class="fas fa-plus-square mr-2 text-green-600"></i>
-            Add New Skill
-        </h2>
-
-        <form method="POST" action="{{ url_for('manage_skills') }}" class="space-y-6">
-            
+        <form method="POST" action="/admin/skills/manage" class="space-y-6">
             <div>
-                <label for="name" class="block text-sm font-medium text-gray-700 mb-2">
-                    <i class="fas fa-tag mr-2"></i>Skill Name *
+                <label class="block text-sm font-medium text-gray-700 mb-2">
+                    Skill Name <span class="text-red-500">*</span>
                 </label>
-                <input type="text" id="name" name="name" required
-                    placeholder="e.g., Machine Learning with Python"
-                    class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                <input type="text" name="name" required
+                       class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
             </div>
 
             <div>
-                <label for="description" class="block text-sm font-medium text-gray-700 mb-2">
-                    <i class="fas fa-align-left mr-2"></i>Description
+                <label class="block text-sm font-medium text-gray-700 mb-2">
+                    Description
                 </label>
-                <textarea id="description" name="description" rows="4"
-                    placeholder="Describe what students will learn in this skill..."
-                    class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent resize-none"></textarea>
+                <textarea name="description" rows="3"
+                          class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"></textarea>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                    <label for="skill_type" class="block text-sm font-medium text-gray-700 mb-2">
-                        <i class="fas fa-layer-group mr-2"></i>Skill Type *
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        Branch <span class="text-red-500">*</span>
                     </label>
-                    <select id="skill_type" name="skill_type" required
-                        class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
-                        <option value="common">Common (Compulsory)</option>
-                        <option value="advancement">Advancement (Recommended)</option>
+                    <select name="branch" id="branch" required onchange="updateCareerGroups()"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                        <option value="">Select Branch</option>
+                        <option value="CS">CS</option>
+                        <option value="IT">IT</option>
+                        <option value="AI_DS">AI_DS</option>
                     </select>
                 </div>
 
                 <div>
-                    <label for="branch" class="block text-sm font-medium text-gray-700 mb-2">
-                        <i class="fas fa-code-branch mr-2"></i>Branch *
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        Skill Type <span class="text-red-500">*</span>
                     </label>
-                    <select id="branch" name="branch" required
-                        class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
-                        <option value="cs">Computer Science</option>
-                        <option value="it">Information Technology</option>
-                        <option value="ai_ds">AI & Data Science</option>
+                    <select name="skill_type" required
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                        <option value="common">Common</option>
+                        <option value="advancement">Advancement</option>
                     </select>
                 </div>
             </div>
 
-            <button type="submit"
-                class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-4 rounded-lg transition duration-200 transform hover:scale-105">
-                <i class="fas fa-plus-circle mr-2"></i>Add Skill to Library
+            <!-- NEW: Career Group Dropdown -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">
+                    Career Group (Optional)
+                    <span class="text-gray-500 text-xs">- Leave empty for common skills</span>
+                </label>
+                <select name="career_group_id" id="career_group_id"
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                    <option value="">No Career Group (Common Skill)</option>
+                </select>
+                <p class="text-xs text-gray-500 mt-1">
+                    Select branch first to see available career groups
+                </p>
+            </div>
+
+            <button type="submit" 
+                    class="w-full bg-blue-600 text-white py-3 px-6 rounded-lg hover:bg-blue-700 transition font-semibold">
+                ➕ Create Skill
             </button>
         </form>
     </div>
 </div>
+
+<script>
+// Career groups data from backend
+const careerGroupsData = {{ career_groups | tojson }};
+
+function updateCareerGroups() {
+    const branch = document.getElementById('branch').value;
+    const careerGroupSelect = document.getElementById('career_group_id');
+    
+    // Clear existing options
+    careerGroupSelect.innerHTML = '<option value="">No Career Group (Common Skill)</option>';
+    
+    // Add branch-specific career groups
+    if (branch && careerGroupsData[branch]) {
+        careerGroupsData[branch].forEach(group => {
+            const option = document.createElement('option');
+            option.value = group.id;
+            option.textContent = group.name;
+            careerGroupSelect.appendChild(option);
+        });
+    }
+}
+</script>
 {% endblock %}

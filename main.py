@@ -13,13 +13,20 @@ import os
 from database import (
     get_db, init_db, async_engine,
     User, Skill, StudentSkill, SkillSubmission, Test, TestQuestion, TestAttempt, SemesterConfig,
-    UserRole, SkillType, Branch, SubmissionStatus,AcademicYear,
+    UserRole, SkillType, Branch, SubmissionStatus, AcademicYear,
+    CareerGroup,  # ← ADD THIS
     validate_deadline, get_active_semester, can_student_access_skills,
     get_student_skills_count, get_available_skills, create_student_skill_assignment,
     submit_skill_completion, get_pending_submissions, approve_submission_for_test,
     create_test_attempt, complete_test_attempt,
-    get_student_dashboard_data, get_faculty_dashboard_data, get_admin_analytics
+    get_student_dashboard_data, get_faculty_dashboard_data, get_admin_analytics,
+    get_student_profile_data, get_admin_analytics_advanced, search_students,
+    get_career_groups_by_branch,  # ← ADD THIS
+    get_skills_by_career_group,   # ← ADD THIS
+    create_career_group            # ← ADD THIS
 )
+
+
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -251,10 +258,9 @@ async def select_skills_page(
     user_id: int = Depends(require_auth),
     _: str = Depends(require_role("student"))
 ):
-    """Skills selection page"""
+    """Skills selection page with career groups"""
     user = await get_current_user(request, db)
     semester = await get_active_semester(db, user.year, user.current_semester)
-
     
     if not semester:
         flash(request, "No active semester found", "error")
@@ -269,17 +275,55 @@ async def select_skills_page(
         flash(request, "You have already selected maximum 2 skills", "error")
         return RedirectResponse("/student/dashboard", status_code=303)
     
-    skills = await get_available_skills(db, user.branch)
+    # ← NEW: Get skills grouped by career groups
+    skills_data = await get_skills_by_career_group(db, user.branch)
+    
     max_deadline = (semester.end_date + timedelta(days=30)).strftime('%Y-%m-%d')
     
     data = {
-        "semester": {"id": semester.id, "number": semester.semester_number, "end_date": semester.end_date.strftime('%Y-%m-%d')},
-        "skills": [{"id": s.id, "name": s.name, "description": s.description, "type": s.skill_type.value} for s in skills],
+        "semester": {
+            "id": semester.id, 
+            "number": semester.semester_number, 
+            "end_date": semester.end_date.strftime('%Y-%m-%d')
+        },
+        # ← NEW: Common skills without career group
+        "common_skills": [
+            {
+                "id": s.id, 
+                "name": s.name, 
+                "description": s.description, 
+                "type": s.skill_type.value
+            } 
+            for s in skills_data['common_skills']
+        ],
+        # ← NEW: Career groups with their skills
+        "career_groups": [
+            {
+                "id": group_id,
+                "name": data['group'].name,
+                "description": data['group'].description,
+                "icon": data['group'].icon,
+                "skills": [
+                    {
+                        "id": s.id,
+                        "name": s.name,
+                        "description": s.description,
+                        "type": s.skill_type.value
+                    }
+                    for s in data['skills']
+                ]
+            }
+            for group_id, data in skills_data['career_groups'].items()
+        ],
         "remaining_selections": 2 - skills_count,
         "max_deadline": max_deadline
     }
     
-    return templates.TemplateResponse("select_skills.html", {"request": request, "user": user, "data": data})
+    return templates.TemplateResponse(
+        "select_skills.html", 
+        {"request": request, "user": user, "data": data}
+    )
+
 
 @app.post("/student/skills/select")
 async def assign_skill(
@@ -417,6 +461,25 @@ async def take_test_page(
     
     return templates.TemplateResponse("take_test.html", {"request": request, "user": user, "test": test_data, "submission_id": submission_id})
 
+@app.get("/student/profile", name="student_profile")
+async def student_profile(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user_id: int = Depends(require_auth),
+    _: str = Depends(require_role("student"))
+):
+    """Student profile and progress page"""
+    profile_data = await get_student_profile_data(db, user_id)
+    
+    return templates.TemplateResponse(
+        "student_profile.html",
+        {
+            "request": request,
+            "user": profile_data['user'],
+            "skills": profile_data['skills'],
+            "stats": profile_data['stats']
+        }
+    )
 # ==================== FACULTY ROUTES ====================
 
 @app.get("/faculty/dashboard", name="faculty_dashboard")
@@ -552,7 +615,6 @@ async def manage_semester(
     
     return RedirectResponse("/admin/semester/manage", status_code=303)
 
-
 @app.get("/admin/skills/manage", name="manage_skills")
 async def manage_skills_page(
     request: Request,
@@ -562,7 +624,32 @@ async def manage_skills_page(
 ):
     """Manage skills page"""
     user = await get_current_user(request, db)
-    return templates.TemplateResponse("manage_skills.html", {"request": request, "user": user})
+    
+    # ← NEW: Get all career groups grouped by branch for the dropdown
+    all_groups_result = await db.execute(
+        select(CareerGroup).where(CareerGroup.is_active == True)
+        .order_by(CareerGroup.branch, CareerGroup.name)
+    )
+    all_groups = all_groups_result.scalars().all()
+    
+    career_groups_by_branch = {}
+    for group in all_groups:
+        branch_key = group.branch.value
+        if branch_key not in career_groups_by_branch:
+            career_groups_by_branch[branch_key] = []
+        career_groups_by_branch[branch_key].append({
+            'id': group.id,
+            'name': group.name
+        })
+    
+    return templates.TemplateResponse(
+        "manage_skills.html", 
+        {
+            "request": request, 
+            "user": user,
+            "career_groups": career_groups_by_branch  # ← PASS THIS TO TEMPLATE
+        }
+    )
 
 @app.post("/admin/skills/manage")
 async def create_skill(
@@ -571,6 +658,7 @@ async def create_skill(
     description: Optional[str] = Form(None),
     skill_type: str = Form(...),
     branch: str = Form(...),
+    career_group_id: Optional[int] = Form(None),  # ← ADD THIS LINE
     db: AsyncSession = Depends(get_db),
     user_id: int = Depends(require_auth),
     _: str = Depends(require_role("admin"))
@@ -580,13 +668,164 @@ async def create_skill(
         name=name,
         description=description,
         skill_type=SkillType(skill_type),
-        branch=Branch(branch)
+        branch=Branch(branch),
+        career_group_id=career_group_id  # ← ADD THIS LINE
     )
     db.add(new_skill)
     await db.commit()
-    
     flash(request, f"Skill '{name}' created successfully!", "success")
     return RedirectResponse("/admin/skills/manage", status_code=303)
+
+
+@app.get("/admin/students", name="admin_students")
+async def admin_students(
+    request: Request,
+    q: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+    user_id: int = Depends(require_auth),
+    _: str = Depends(require_role("admin"))
+):
+    """Admin student search and listing"""
+    students = []
+    if q:
+        students = await search_students(db, q)
+    
+    return templates.TemplateResponse(
+        "admin_students.html",
+        {
+            "request": request,
+            "students": students,
+            "query": q
+        }
+    )
+
+
+@app.get("/admin/student/{student_id}", name="admin_student_profile")
+async def admin_student_profile(
+    request: Request,
+    student_id: int,
+    db: AsyncSession = Depends(get_db),
+    user_id: int = Depends(require_auth),
+    _: str = Depends(require_role("admin"))
+):
+    """View student profile as admin"""
+    profile_data = await get_student_profile_data(db, student_id)
+    
+    return templates.TemplateResponse(
+        "admin_student_profile.html",
+        {
+            "request": request,
+            "student": profile_data['user'],
+            "skills": profile_data['skills'],
+            "stats": profile_data['stats'],
+            "is_admin_view": True
+        }
+    )
+
+@app.get("/admin/analytics", name="admin_analytics")
+async def admin_analytics_page(
+    request: Request,
+    year: Optional[str] = None,
+    branch: Optional[str] = None,
+    semester: Optional[str] = None,
+    academic_year: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+    user_id: int = Depends(require_auth),
+    _: str = Depends(require_role("admin"))
+):
+    """Advanced analytics with comprehensive filters"""
+    # Convert year string to enum if provided
+    year_enum = None
+    if year and year.strip():
+        try:
+            year_enum = AcademicYear[year.upper()]
+        except (KeyError, AttributeError):
+            pass
+    
+    # Convert branch string to enum if provided
+    branch_enum = None
+    if branch and branch.strip():
+        try:
+            branch_enum = Branch[branch.upper()]
+        except (KeyError, AttributeError):
+            pass
+    
+    # Convert semester string to int if provided
+    semester_int = None
+    if semester and semester.strip():
+        try:
+            semester_int = int(semester)
+        except ValueError:
+            pass
+    
+    analytics = await get_admin_analytics_advanced(
+        db, 
+        year=year_enum,
+        branch=branch_enum,
+        semester=semester_int,
+        academic_year=academic_year or "2025-26"
+    )
+    
+    return templates.TemplateResponse(
+        "admin_analytics.html",
+        {
+            "request": request,
+            "analytics": analytics
+        }
+    )
+
+@app.get("/admin/career-groups/manage", name="manage_career_groups")
+async def manage_career_groups_page(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user_id: int = Depends(require_auth),
+    _: str = Depends(require_role("admin"))
+):
+    """Manage career groups page"""
+    user = await get_current_user(request, db)
+    
+    # Get all career groups grouped by branch
+    all_groups_result = await db.execute(
+        select(CareerGroup).order_by(CareerGroup.branch, CareerGroup.name)
+    )
+    all_groups = all_groups_result.scalars().all()
+    
+    # Group by branch for display
+    groups_by_branch = {}
+    for group in all_groups:
+        branch_key = group.branch.value
+        if branch_key not in groups_by_branch:
+            groups_by_branch[branch_key] = []
+        groups_by_branch[branch_key].append(group)
+    
+    return templates.TemplateResponse(
+        "manage_career_groups.html", 
+        {
+            "request": request, 
+            "user": user,
+            "groups_by_branch": groups_by_branch,
+            "branches": [b.value for b in Branch]
+        }
+    )
+
+
+@app.post("/admin/career-groups/create")
+async def create_career_group_post(
+    request: Request,
+    name: str = Form(...),
+    description: Optional[str] = Form(None),
+    branch: str = Form(...),
+    icon: Optional[str] = Form(None),
+    db: AsyncSession = Depends(get_db),
+    user_id: int = Depends(require_auth),
+    _: str = Depends(require_role("admin"))
+):
+    """Create new career group"""
+    await create_career_group(db, name, Branch(branch), description, icon)
+    await db.commit()
+    flash(request, f"Career group '{name}' created successfully!", "success")
+    return RedirectResponse("/admin/career-groups/manage", status_code=303)
+
 
 # ==================== ERROR HANDLERS ====================
 
@@ -601,6 +840,7 @@ async def server_error_handler(request: Request, exc):
     """Handle 500 errors"""
     flash(request, "Internal server error", "error")
     return RedirectResponse("/", status_code=303)
+
 
 # ==================== RUN APPLICATION ====================
 

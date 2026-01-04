@@ -3,19 +3,26 @@
 {% block title %}Student Dashboard{% endblock %}
 
 {% block sidebar %}
-<li>
-    <a href="{{ url_for('student_dashboard') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
-        <i class="fas fa-home w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
-        <span class="ml-3">Dashboard</span>
-    </a>
-</li>
-<li>
-    <a href="{{ url_for('select_skills') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
-        <i class="fas fa-tasks w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
-        <span class="ml-3">Select Skills</span>
-    </a>
-</li>
+    <li>
+        <a href="{{ url_for('student_dashboard') }}" class="flex items-center p-3 text-blue-600 bg-blue-50 rounded-lg group">
+            <i class="fas fa-home w-5 h-5 text-blue-600"></i>
+            <span class="ml-3 font-medium">Dashboard</span>
+        </a>
+    </li>
+    <li>
+        <a href="{{ url_for('student_profile') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
+            <i class="fas fa-user-circle w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
+            <span class="ml-3">Profile & Progress</span>
+        </a>
+    </li>
+    <li>
+        <a href="{{ url_for('select_skills') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
+            <i class="fas fa-tasks w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
+            <span class="ml-3">Select Skills</span>
+        </a>
+    </li>
 {% endblock %}
+
 
 {% block content %}
 <div class="max-w-7xl mx-auto">

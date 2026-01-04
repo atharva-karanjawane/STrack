@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block title %}Student Management{% endblock %}
+
+{% block sidebar %}
+    <li>
+        <a href="{{ url_for('admin_dashboard') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
+            <i class="fas fa-home w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
+            <span class="ml-3">Dashboard</span>
+        </a>
+    </li>
+    <li>
+        <a href="{{ url_for('admin_students') }}" class="flex items-center p-3 text-blue-600 bg-blue-50 rounded-lg group">
+            <i class="fas fa-users w-5 h-5 text-blue-600"></i>
+            <span class="ml-3 font-medium">Students</span>
+        </a>
+    </li>
+    <li>
+        <a href="{{ url_for('admin_analytics') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
+            <i class="fas fa-chart-bar w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
+            <span class="ml-3">Analytics</span>
+        </a>
+    </li>
+    <li>
+        <a href="{{ url_for('manage_semester') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
+            <i class="fas fa-calendar-alt w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
+            <span class="ml-3">Manage Semesters</span>
+        </a>
+    </li>
+    <li>
+        <a href="{{ url_for('manage_skills') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
+            <i class="fas fa-cogs w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
+            <span class="ml-3">Manage Skills</span>
+        </a>
+    </li>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto">
+    <h1 class="text-3xl font-bold text-gray-800 mb-8">
+        <i class="fas fa-users mr-3 text-blue-600"></i>Student Management
+    </h1>
+
+    <!-- Search Bar -->
+    <div class="bg-white rounded-xl shadow-md p-6 mb-8">
+        <form method="GET" action="{{ url_for('admin_students') }}" class="flex space-x-4">
+            <div class="flex-1">
+                <input 
+                    type="text" 
+                    name="q" 
+                    placeholder="Search by name, email, or student ID..." 
+                    value="{{ query or '' }}"
+                    class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                >
+            </div>
+            <button type="submit" class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
+                <i class="fas fa-search mr-2"></i>Search
+            </button>
+        </form>
+    </div>
+
+    <!-- Students List -->
+    {% if students %}
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {% for student in students %}
+        <div class="bg-white rounded-xl shadow-md p-6 hover:shadow-lg transition">
+            <div class="flex items-start justify-between">
+                <div class="flex items-center space-x-4">
+                    <div class="w-16 h-16 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center">
+                        <i class="fas fa-user text-2xl text-white"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-semibold text-gray-800">{{ student.name }}</h3>
+                        <p class="text-sm text-gray-500"><i class="fas fa-id-badge mr-1"></i>ID: {{ student.id }}</p>
+                        <p class="text-sm text-gray-500"><i class="fas fa-envelope mr-1"></i>{{ student.email }}</p>
+                    </div>
+                </div>
+                <a href="{{ url_for('admin_student_profile', student_id=student.id) }}" 
+                   class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm">
+                    <i class="fas fa-eye mr-1"></i>View Profile
+                </a>
+            </div>
+            
+            <div class="mt-4 flex space-x-4 text-sm">
+                <span class="px-3 py-1 bg-blue-100 text-blue-800 rounded-full">
+                    <i class="fas fa-graduation-cap mr-1"></i>{{ student.year.value if student.year else 'N/A' }}
+                </span>
+                <span class="px-3 py-1 bg-purple-100 text-purple-800 rounded-full">
+                    <i class="fas fa-book mr-1"></i>Sem {{ student.current_semester or 'N/A' }}
+                </span>
+                <span class="px-3 py-1 bg-green-100 text-green-800 rounded-full">
+                    <i class="fas fa-code-branch mr-1"></i>{{ student.branch.value.upper() if student.branch else 'N/A' }}
+                </span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% elif query %}
+    <div class="bg-white rounded-xl shadow-md p-12 text-center">
+        <i class="fas fa-search text-6xl text-gray-300 mb-4"></i>
+        <p class="text-gray-500 text-lg">No students found for "{{ query }}"</p>
+    </div>
+    {% else %}
+    <div class="bg-white rounded-xl shadow-md p-12 text-center">
+        <i class="fas fa-users text-6xl text-gray-300 mb-4"></i>
+        <p class="text-gray-500 text-lg">Search for students using the search bar above</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,320 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics & Reports{% endblock %}
+
+{% block sidebar %}
+    <li>
+        <a href="{{ url_for('admin_dashboard') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
+            <i class="fas fa-home w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
+            <span class="ml-3">Dashboard</span>
+        </a>
+    </li>
+    <li>
+        <a href="{{ url_for('admin_students') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
+            <i class="fas fa-users w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
+            <span class="ml-3">Students</span>
+        </a>
+    </li>
+    <li>
+        <a href="{{ url_for('admin_analytics') }}" class="flex items-center p-3 text-blue-600 bg-blue-50 rounded-lg group">
+            <i class="fas fa-chart-bar w-5 h-5 text-blue-600"></i>
+            <span class="ml-3 font-medium">Analytics</span>
+        </a>
+    </li>
+    <li>
+        <a href="{{ url_for('manage_semester') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
+            <i class="fas fa-calendar-alt w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
+            <span class="ml-3">Manage Semesters</span>
+        </a>
+    </li>
+    <li>
+        <a href="{{ url_for('manage_skills') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
+            <i class="fas fa-cogs w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
+            <span class="ml-3">Manage Skills</span>
+        </a>
+    </li>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto">
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-8">
+        <h1 class="text-3xl font-bold text-gray-800">
+            <i class="fas fa-chart-line mr-3 text-blue-600"></i>Analytics & Reports
+        </h1>
+        {% if analytics.filters.year != 'All' or analytics.filters.branch != 'All' %}
+        <a href="{{ url_for('admin_analytics') }}" class="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition">
+            <i class="fas fa-times mr-2"></i>Clear Filters
+        </a>
+        {% endif %}
+    </div>
+
+    <!-- Centralized Filter Panel -->
+    <div class="bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl shadow-lg p-6 mb-8 text-white">
+        <h2 class="text-xl font-semibold mb-4">
+            <i class="fas fa-filter mr-2"></i>Global Filters
+        </h2>
+        <form method="GET" action="{{ url_for('admin_analytics') }}" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <!-- Branch Filter -->
+            <div>
+                <label class="block text-sm font-medium text-blue-100 mb-2">Branch</label>
+                <select name="branch" class="w-full px-4 py-2 border border-white border-opacity-30 rounded-lg bg-white bg-opacity-20 text-white focus:ring-2 focus:ring-white focus:bg-opacity-30">
+                    <option value="">All Branches</option>
+                    <option value="CSE" {% if analytics.filters.branch == 'CSE' %}selected{% endif %}>Computer Science (CSE)</option>
+                    <option value="IT" {% if analytics.filters.branch == 'IT' %}selected{% endif %}>Information Technology (IT)</option>
+                    <option value="ECE" {% if analytics.filters.branch == 'ECE' %}selected{% endif %}>Electronics (ECE)</option>
+                    <option value="EEE" {% if analytics.filters.branch == 'EEE' %}selected{% endif %}>Electrical (EEE)</option>
+                    <option value="MECH" {% if analytics.filters.branch == 'MECH' %}selected{% endif %}>Mechanical (MECH)</option>
+                    <option value="CIVIL" {% if analytics.filters.branch == 'CIVIL' %}selected{% endif %}>Civil (CIVIL)</option>
+                </select>
+            </div>
+
+            <!-- Year Filter -->
+            <div>
+                <label class="block text-sm font-medium text-blue-100 mb-2">Year</label>
+                <select name="year" class="w-full px-4 py-2 border border-white border-opacity-30 rounded-lg bg-white bg-opacity-20 text-white focus:ring-2 focus:ring-white focus:bg-opacity-30">
+                    <option value="">All Years</option>
+                    <option value="FE" {% if analytics.filters.year == 'FE' %}selected{% endif %}>First Year (FE)</option>
+                    <option value="SE" {% if analytics.filters.year == 'SE' %}selected{% endif %}>Second Year (SE)</option>
+                    <option value="TE" {% if analytics.filters.year == 'TE' %}selected{% endif %}>Third Year (TE)</option>
+                    <option value="BE" {% if analytics.filters.year == 'BE' %}selected{% endif %}>Fourth Year (BE)</option>
+                </select>
+            </div>
+
+            <!-- Semester Filter -->
+            <div>
+                <label class="block text-sm font-medium text-blue-100 mb-2">Semester</label>
+                <select name="semester" class="w-full px-4 py-2 border border-white border-opacity-30 rounded-lg bg-white bg-opacity-20 text-white focus:ring-2 focus:ring-white focus:bg-opacity-30">
+                    <option value="">All Semesters</option>
+                    {% for i in range(1, 9) %}
+                    <option value="{{ i }}" {% if analytics.filters.semester == i %}selected{% endif %}>Semester {{ i }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Academic Year Filter -->
+            <div>
+                <label class="block text-sm font-medium text-blue-100 mb-2">Academic Year</label>
+                <input 
+                    type="text" 
+                    name="academic_year" 
+                    value="{{ analytics.filters.academic_year }}"
+                    placeholder="2025-26"
+                    class="w-full px-4 py-2 border border-white border-opacity-30 rounded-lg bg-white bg-opacity-20 text-white placeholder-blue-200 focus:ring-2 focus:ring-white focus:bg-opacity-30"
+                >
+            </div>
+
+            <!-- Apply Button -->
+            <div class="md:col-span-4">
+                <button type="submit" class="px-8 py-3 bg-white text-blue-600 rounded-lg hover:bg-blue-50 transition font-semibold shadow-lg">
+                    <i class="fas fa-search mr-2"></i>Apply Filters
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Overview Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div class="bg-white rounded-xl shadow-md p-6 border-l-4 border-blue-500">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-500 text-sm uppercase font-semibold">Total Students</p>
+                    <p class="text-4xl font-bold text-gray-800 mt-2">{{ analytics.total_students }}</p>
+                </div>
+                <i class="fas fa-users text-5xl text-blue-500 opacity-20"></i>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-md p-6 border-l-4 border-green-500">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-500 text-sm uppercase font-semibold">Avg Completion</p>
+                    <p class="text-4xl font-bold text-gray-800 mt-2">{{ analytics.avg_completion_rate }}%</p>
+                </div>
+                <i class="fas fa-check-circle text-5xl text-green-500 opacity-20"></i>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-md p-6 border-l-4 border-purple-500">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-500 text-sm uppercase font-semibold">Active Filters</p>
+                    <p class="text-4xl font-bold text-gray-800 mt-2">
+                        {% set filter_count = 0 %}
+                        {% if analytics.filters.year != 'All' %}{% set filter_count = filter_count + 1 %}{% endif %}
+                        {% if analytics.filters.branch != 'All' %}{% set filter_count = filter_count + 1 %}{% endif %}
+                        {% if analytics.filters.semester != 'All' %}{% set filter_count = filter_count + 1 %}{% endif %}
+                        {{ filter_count }}
+                    </p>
+                </div>
+                <i class="fas fa-filter text-5xl text-purple-500 opacity-20"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Distribution Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+        <!-- Students by Year (only show non-zero) -->
+        {% if analytics.students_by_year %}
+        <div class="bg-white rounded-xl shadow-md p-6">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">
+                <i class="fas fa-graduation-cap mr-2 text-indigo-600"></i>Students by Year
+            </h2>
+            <div class="space-y-3">
+                {% for year, count in analytics.students_by_year.items() %}
+                <div class="flex items-center justify-between p-3 bg-gradient-to-r from-indigo-50 to-purple-50 rounded-lg">
+                    <span class="font-semibold text-gray-700">{{ year }}</span>
+                    <span class="px-4 py-1 bg-indigo-600 text-white rounded-full font-bold">{{ count }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Students by Branch (only show non-zero) -->
+        {% if analytics.students_by_branch %}
+        <div class="bg-white rounded-xl shadow-md p-6">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">
+                <i class="fas fa-code-branch mr-2 text-green-600"></i>Students by Branch
+            </h2>
+            <div class="space-y-3">
+                {% for branch, count in analytics.students_by_branch.items() %}
+                <div class="flex items-center justify-between p-3 bg-gradient-to-r from-green-50 to-teal-50 rounded-lg">
+                    <span class="font-semibold text-gray-700">{{ branch.upper() }}</span>
+                    <span class="px-4 py-1 bg-green-600 text-white rounded-full font-bold">{{ count }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+
+    <!-- Skill Distribution -->
+    <div class="bg-white rounded-xl shadow-md p-6 mb-8">
+        <h2 class="text-2xl font-bold text-gray-800 mb-6">
+            <i class="fas fa-chart-pie mr-3 text-purple-600"></i>Skill Distribution
+        </h2>
+        {% if analytics.skill_distribution %}
+        <div class="space-y-4">
+            {% for skill_name, skill_type, student_count in analytics.skill_distribution %}
+            <div>
+                <div class="flex justify-between text-sm mb-2">
+                    <div class="flex items-center space-x-2">
+                        <span class="font-semibold text-gray-700">{{ skill_name }}</span>
+                        <span class="px-2 py-0.5 text-xs rounded 
+                            {% if skill_type.value == 'COMMON' %}bg-blue-100 text-blue-700
+                            {% else %}bg-purple-100 text-purple-700{% endif %}">
+                            {{ skill_type.value }}
+                        </span>
+                    </div>
+                    <span class="text-gray-600 font-medium">{{ student_count }} students</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-3">
+                    <div class="bg-gradient-to-r from-purple-500 to-pink-500 h-3 rounded-full transition-all duration-500" 
+                         style="width: {{ (student_count / analytics.total_students * 100) if analytics.total_students > 0 else 0 }}%">
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-gray-500 text-center py-8">No skill data available for current filters</p>
+        {% endif %}
+    </div>
+
+    <!-- Top Performers -->
+    <div class="bg-white rounded-xl shadow-md p-6">
+        <h2 class="text-2xl font-bold text-gray-800 mb-6">
+            <i class="fas fa-trophy mr-3 text-yellow-500"></i>Top Performers
+        </h2>
+        {% if analytics.top_performers %}
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Rank</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Student</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Branch</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Year</th>
+                        <th class="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase">Skills</th>
+                        <th class="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase">Points</th>
+                        <th class="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200">
+                    {% for student_id, name, email, year, branch, total_points, total_skills, completed_skills in analytics.top_performers %}
+                    <tr class="hover:bg-gray-50 transition">
+                        <!-- Rank -->
+                        <td class="px-4 py-4">
+                            <div class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm
+                                {% if loop.index == 1 %}bg-yellow-400 text-white
+                                {% elif loop.index == 2 %}bg-gray-300 text-white
+                                {% elif loop.index == 3 %}bg-orange-400 text-white
+                                {% else %}bg-blue-100 text-blue-600{% endif %}">
+                                {{ loop.index }}
+                            </div>
+                        </td>
+
+                        <!-- Student Info -->
+                        <td class="px-4 py-4">
+                            <div>
+                                <p class="font-semibold text-gray-800">{{ name }}</p>
+                                <p class="text-xs text-gray-500">ID: {{ student_id }}</p>
+                                <p class="text-xs text-gray-500">{{ email }}</p>
+                            </div>
+                        </td>
+
+                        <!-- Branch -->
+                        <td class="px-4 py-4">
+                            <span class="px-3 py-1 bg-green-100 text-green-800 rounded-full text-xs font-semibold">
+                                {{ branch.value.upper() if branch else 'N/A' }}
+                            </span>
+                        </td>
+
+                        <!-- Year -->
+                        <td class="px-4 py-4">
+                            <span class="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-semibold">
+                                {{ year.value if year else 'N/A' }}
+                            </span>
+                        </td>
+
+                        <!-- Skills Progress -->
+                        <td class="px-4 py-4 text-center">
+                            <div class="flex flex-col items-center">
+                                <span class="text-lg font-bold text-gray-800">{{ completed_skills }}/{{ total_skills }}</span>
+                                <div class="w-full bg-gray-200 rounded-full h-1.5 mt-1" style="max-width: 80px;">
+                                    <div class="bg-green-500 h-1.5 rounded-full" 
+                                         style="width: {{ (completed_skills / total_skills * 100) if total_skills > 0 else 0 }}%">
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+
+                        <!-- Total Points -->
+                        <td class="px-4 py-4 text-center">
+                            <div class="text-2xl font-bold text-blue-600">{{ total_points or 0 }}</div>
+                            <div class="text-xs text-gray-500">points</div>
+                        </td>
+
+                        <!-- View Profile Button -->
+                        <td class="px-4 py-4 text-center">
+                            <a href="{{ url_for('admin_student_profile', student_id=student_id) }}" 
+                               class="inline-flex items-center px-3 py-1.5 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition">
+                                <i class="fas fa-eye mr-1"></i>View
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-12">
+            <i class="fas fa-trophy text-6xl text-gray-300 mb-4"></i>
+            <p class="text-gray-500 text-lg">No performance data available for current filters</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

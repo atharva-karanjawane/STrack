@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sess
 from sqlalchemy.orm import declarative_base, relationship
 import enum
 from dotenv import load_dotenv
-
+from sqlalchemy import select, func, and_, case
+    
 load_dotenv()
 
 # Database configuration
@@ -97,6 +98,24 @@ class User(Base):
     submissions = relationship("SkillSubmission", back_populates="student", foreign_keys="SkillSubmission.student_id")
     test_attempts = relationship("TestAttempt", back_populates="student")
 
+class CareerGroup(Base):
+    '''Career Groups/Skill Groups for categorizing skills'''
+    __tablename__ = "career_groups"
+    __table_args__ = (
+        Index('idx_career_group_branch', 'branch'),
+    )
+    
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(255), nullable=False)  # e.g., "Web Developer", "Cybersecurity"
+    description = Column(Text, nullable=True)
+    branch = Column(SQLEnum(Branch), nullable=False)
+    icon = Column(String(100), nullable=True)  # Optional: for UI icons
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    
+    # Relationships
+    skills = relationship("Skill", back_populates="career_group")
+
 class Skill(Base):
     __tablename__ = "skills"
     __table_args__ = (
@@ -108,11 +127,13 @@ class Skill(Base):
     description = Column(Text, nullable=True)
     skill_type = Column(SQLEnum(SkillType), nullable=False)
     branch = Column(SQLEnum(Branch), nullable=False)
+    career_group_id = Column(Integer, ForeignKey('career_groups.id'), nullable=True) 
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     
     # Relationships
     student_skills = relationship("StudentSkill", back_populates="skill")
+    career_group = relationship("CareerGroup", back_populates="skills")
 
 class SemesterConfig(Base):
     __tablename__ = "semester_config"
@@ -136,20 +157,26 @@ class StudentSkill(Base):
         Index('idx_student_skill_lookup', 'student_id', 'semester_id'),
         Index('idx_student_skill_submitted', 'is_submitted'),
     )
-    
+
     id = Column(Integer, primary_key=True, index=True)
-    student_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    skill_id = Column(Integer, ForeignKey("skills.id"), nullable=False)
-    semester_id = Column(Integer, ForeignKey("semester_config.id"), nullable=False)
+    student_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    skill_id = Column(Integer, ForeignKey('skills.id'), nullable=False)
+    semester_id = Column(Integer, ForeignKey('semester_config.id'), nullable=False)
     assigned_date = Column(DateTime, default=datetime.utcnow)
     deadline = Column(DateTime, nullable=False, index=True)
     is_submitted = Column(Boolean, default=False)
+    
+    # NEW: Score tracking
+    test_score = Column(Float, nullable=True)  # Score from test (0-100)
+    max_points = Column(Integer, default=100)  # 100 for mandatory, 80 for complementary
+    earned_points = Column(Integer, default=0)  # Points earned based on score
     
     # Relationships
     student = relationship("User", back_populates="student_skills", foreign_keys=[student_id])
     skill = relationship("Skill", back_populates="student_skills")
     semester = relationship("SemesterConfig")
     submissions = relationship("SkillSubmission", back_populates="student_skill")
+
 
 class SkillSubmission(Base):
     __tablename__ = "skill_submissions"
@@ -237,6 +264,8 @@ class TestAttempt(Base):
     student = relationship("User", back_populates="test_attempts")
     submission = relationship("SkillSubmission", back_populates="test_attempts")
     test = relationship("Test")
+
+
 
 # ==================== DEPENDENCY INJECTION ====================
 
@@ -493,3 +522,248 @@ async def get_admin_analytics(db: AsyncSession) -> Dict:
         "pending_submissions": pending_count.scalar_one(),
         "total_skills": skills_count.scalar_one()
     }
+
+async def get_student_profile_data(db: AsyncSession, student_id: int) -> Dict:
+    """Get comprehensive student profile with stats"""
+    from sqlalchemy import select, func
+    
+    # Get user info
+    user_result = await db.execute(select(User).where(User.id == student_id))
+    user = user_result.scalar_one()
+    
+    # Get all skills with scores
+    skills_result = await db.execute(
+        select(StudentSkill, Skill, SkillSubmission)
+        .join(Skill, StudentSkill.skill_id == Skill.id)
+        .outerjoin(SkillSubmission, StudentSkill.id == SkillSubmission.student_skill_id)
+        .where(StudentSkill.student_id == student_id)
+        .order_by(StudentSkill.assigned_date.desc())
+    )
+    skills_data = skills_result.all()
+    
+    # Calculate stats
+    total_skills = len(skills_data)
+    completed_skills = sum(1 for sk, _, sub in skills_data if sub and sub.status == SubmissionStatus.COMPLETED)
+    pending_skills = sum(1 for sk, _, sub in skills_data if not sub or sub.status == SubmissionStatus.PENDING)
+    
+    total_points = sum(sk.max_points for sk, _, _ in skills_data)
+    earned_points = sum(sk.earned_points or 0 for sk, _, _ in skills_data)
+    
+    completion_rate = (completed_skills / total_skills * 100) if total_skills > 0 else 0
+    
+    return {
+        'user': user,
+        'skills': skills_data,
+        'stats': {
+            'total_skills': total_skills,
+            'completed': completed_skills,
+            'pending': pending_skills,
+            'in_progress': total_skills - completed_skills - pending_skills,
+            'total_points': total_points,
+            'earned_points': earned_points,
+            'completion_rate': round(completion_rate, 1)
+        }
+    }
+
+
+async def get_admin_analytics_advanced(
+    db: AsyncSession,
+    year: Optional[AcademicYear] = None,
+    branch: Optional[Branch] = None,
+    semester: Optional[int] = None,
+    academic_year: Optional[str] = None
+) -> Dict:
+    """Get advanced analytics with comprehensive filters"""
+    
+    # Build base filters
+    filters = [User.role == UserRole.STUDENT]
+    if year:
+        filters.append(User.year == year)
+    if branch:
+        filters.append(User.branch == branch)
+    
+    # Get filtered students
+    student_query = select(User).where(and_(*filters))
+    students_result = await db.execute(student_query)
+    students = students_result.scalars().all()
+    student_ids = [s.id for s in students]
+    
+    # Students by Year (only non-zero)
+    students_by_year = {}
+    for s in students:
+        if s.year:
+            year_key = s.year.value if hasattr(s.year, 'value') else s.year
+            students_by_year[year_key] = students_by_year.get(year_key, 0) + 1
+    
+    # Students by Branch (only non-zero)
+    students_by_branch = {}
+    for s in students:
+        if s.branch:
+            branch_key = s.branch.value if hasattr(s.branch, 'value') else s.branch
+            students_by_branch[branch_key] = students_by_branch.get(branch_key, 0) + 1
+    
+    # Skill distribution with filters
+    skill_query = select(
+        Skill.name,
+        Skill.skill_type,
+        func.count(StudentSkill.id).label('student_count')
+    ).join(StudentSkill, Skill.id == StudentSkill.skill_id)
+    
+    if student_ids:
+        skill_query = skill_query.where(StudentSkill.student_id.in_(student_ids))
+    
+    skill_query = skill_query.group_by(Skill.name, Skill.skill_type).order_by(
+        func.count(StudentSkill.id).desc()
+    )
+    
+    skill_stats = await db.execute(skill_query)
+    
+    # Top performers with full details
+    top_performers_query = select(
+        User.id,
+        User.name,
+        User.email,
+        User.year,
+        User.branch,
+        func.sum(StudentSkill.earned_points).label('total_points'),
+        func.count(StudentSkill.id).label('total_skills'),
+        func.sum(
+            case(
+                (StudentSkill.earned_points > 0, 1),
+                else_=0
+            )
+        ).label('completed_skills')
+    ).join(StudentSkill, User.id == StudentSkill.student_id)\
+     .where(and_(*filters))\
+     .group_by(User.id, User.name, User.email, User.year, User.branch)\
+     .order_by(func.sum(StudentSkill.earned_points).desc())\
+     .limit(20)
+    
+    top_performers = await db.execute(top_performers_query)
+    
+    # Average completion rate
+    if students:
+        total_assigned_result = await db.execute(
+            select(func.count(StudentSkill.id))
+            .where(StudentSkill.student_id.in_(student_ids))
+        )
+        total_assigned = total_assigned_result.scalar()
+        
+        total_completed_result = await db.execute(
+            select(func.count(StudentSkill.id))
+            .where(
+                StudentSkill.student_id.in_(student_ids),
+                StudentSkill.earned_points > 0
+            )
+        )
+        total_completed = total_completed_result.scalar()
+        
+        avg_completion = (total_completed / total_assigned * 100) if total_assigned > 0 else 0
+    else:
+        avg_completion = 0
+    
+    return {
+        'total_students': len(students),
+        'students_by_year': students_by_year,
+        'students_by_branch': students_by_branch,
+        'skill_distribution': skill_stats.all(),
+        'top_performers': top_performers.all(),
+        'avg_completion_rate': round(avg_completion, 1),
+        'filters': {
+            'year': year.value if year else 'All',
+            'branch': branch.value if branch else 'All',
+            'semester': semester or 'All',
+            'academic_year': academic_year or '2025-26'
+        }
+    }
+
+async def search_students(db: AsyncSession, query: str) -> List[User]:
+    """Search students by name or ID"""
+    from sqlalchemy import select, or_, cast, String
+    
+    result = await db.execute(
+        select(User)
+        .where(
+            User.role == UserRole.STUDENT,
+            or_(
+                User.name.ilike(f'%{query}%'),
+                cast(User.id, String).like(f'%{query}%'),
+                User.email.ilike(f'%{query}%')
+            )
+        )
+        .limit(20)
+    )
+    return result.scalars().all()
+
+# ==================== CAREER GROUP FUNCTIONS ====================
+
+async def get_career_groups_by_branch(db: AsyncSession, branch: Branch) -> List[CareerGroup]:
+    '''Get all active career groups for a specific branch'''
+    result = await db.execute(
+        select(CareerGroup).where(
+            CareerGroup.branch == branch,
+            CareerGroup.is_active == True
+        ).order_by(CareerGroup.name)
+    )
+    return result.scalars().all()
+
+
+async def get_skills_by_career_group(db: AsyncSession, branch: Branch) -> Dict:
+    '''Get skills grouped by career groups + common skills without group'''
+    
+    # Get common skills (not assigned to any career group)
+    common_skills_result = await db.execute(
+        select(Skill).where(
+            Skill.branch == branch,
+            Skill.is_active == True,
+            Skill.career_group_id == None  # Skills without career group
+        ).order_by(Skill.name)
+    )
+    common_skills = common_skills_result.scalars().all()
+    
+    # Get all career groups for this branch
+    career_groups_result = await db.execute(
+        select(CareerGroup).where(
+            CareerGroup.branch == branch,
+            CareerGroup.is_active == True
+        ).order_by(CareerGroup.name)
+    )
+    career_groups = career_groups_result.scalars().all()
+    
+    # Get skills for each career group
+    grouped_skills = {}
+    for group in career_groups:
+        skills_result = await db.execute(
+            select(Skill).where(
+                Skill.career_group_id == group.id,
+                Skill.is_active == True
+            ).order_by(Skill.name)
+        )
+        grouped_skills[group.id] = {
+            'group': group,
+            'skills': skills_result.scalars().all()
+        }
+    
+    return {
+        'common_skills': common_skills,
+        'career_groups': grouped_skills
+    }
+
+
+async def create_career_group(
+    db: AsyncSession,
+    name: str,
+    branch: Branch,
+    description: Optional[str] = None,
+    icon: Optional[str] = None
+) -> CareerGroup:
+    '''Create a new career group'''
+    career_group = CareerGroup(
+        name=name,
+        description=description,
+        branch=branch,
+        icon=icon
+    )
+    db.add(career_group)
+    await db.flush()
+    return career_group

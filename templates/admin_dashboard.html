@@ -3,25 +3,43 @@
 {% block title %}Admin Dashboard{% endblock %}
 
 {% block sidebar %}
-<li>
-    <a href="{{ url_for('admin_dashboard') }}" class="flex items-center p-3 text-blue-600 bg-blue-50 rounded-lg group">
-        <i class="fas fa-home w-5 h-5 text-blue-600"></i>
-        <span class="ml-3 font-medium">Dashboard</span>
+    <li>
+        <a href="{{ url_for('admin_dashboard') }}" class="flex items-center p-3 text-blue-600 bg-blue-50 rounded-lg group">
+            <i class="fas fa-home w-5 h-5 text-blue-600"></i>
+            <span class="ml-3 font-medium">Dashboard</span>
+        </a>
+    </li>
+    <li>
+        <a href="{{ url_for('admin_students') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
+            <i class="fas fa-users w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
+            <span class="ml-3">Students</span>
+        </a>
+    </li>
+    <li>
+        <a href="{{ url_for('admin_analytics') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
+            <i class="fas fa-chart-bar w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
+            <span class="ml-3">Analytics</span>
+        </a>
+    </li>
+    <li>
+        <a href="{{ url_for('manage_semester') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
+            <i class="fas fa-calendar-alt w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
+            <span class="ml-3">Manage Semesters</span>
+        </a>
+    </li>
+    <li>
+        <a href="{{ url_for('manage_skills') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
+            <i class="fas fa-cogs w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
+            <span class="ml-3">Manage Skills</span>
+        </a>
+    </li>
+    <a href="/admin/career-groups/manage" 
+    class="flex items-center gap-3 px-4 py-3 text-gray-700 hover:bg-blue-50 hover:text-blue-600 rounded-lg transition">
+        <span class="text-xl">🎯</span>
+        <span class="font-medium">Career Groups</span>
     </a>
-</li>
-<li>
-    <a href="{{ url_for('manage_semester') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
-        <i class="fas fa-calendar-alt w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
-        <span class="ml-3">Manage Semesters</span>
-    </a>
-</li>
-<li>
-    <a href="{{ url_for('manage_skills') }}" class="flex items-center p-3 text-gray-900 rounded-lg hover:bg-blue-50 group">
-        <i class="fas fa-cogs w-5 h-5 text-gray-500 group-hover:text-blue-600"></i>
-        <span class="ml-3">Manage Skills</span>
-    </a>
-</li>
 {% endblock %}
+
 
 {% block content %}
 <div class="max-w-7xl mx-auto">
