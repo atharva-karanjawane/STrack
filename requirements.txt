@@ -1,5 +1,9 @@
-sqlalchemy
 fastapi
-psycopg2-binary
+uvicorn[standard]
+sqlalchemy[asyncio]
+asyncpg
+bcrypt
 python-dotenv
-python-multipart
+itsdangerous
+starlette
+jinja2
